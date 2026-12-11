@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3列AI 統合ランチャー</title>
+  <style>
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-soft: #eaf1f8;
+      --border: #d2deec;
+      --text-main: #1e293b;
+      --text-sub: #526071;
+      --accent: #3b6ea5;
+      --accent-hover: #2d5988;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      padding: 8px 12px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .control-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .top-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 0.94rem;
+      font-weight: 700;
+    }
+
+    .status {
+      font-size: 0.8rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .height-setting {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    .height-setting input {
+      width: 68px;
+      font-family: inherit;
+      font-size: 0.82rem;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text-main);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 720px) {
+      .input-row {
+        flex-direction: column;
+      }
+    }
+
+    textarea {
+      flex: 1;
+      height: 54px;
+      min-height: 44px;
+      resize: vertical;
+      font-family: inherit;
+      font-size: 0.92rem;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fcfdff;
+      color: var(--text-main);
+    }
+
+    textarea:focus {
+      outline: 2px solid #9ec2ea;
+      outline-offset: 1px;
+    }
+
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 132px;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-main);
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--bg-soft);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      flex: 1;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="control-panel">
+      <div class="top-header">
+        <div class="title-group">
+          <h1>3列AI 統合ランチャー</h1>
+          <span class="status" id="status">待機中</span>
+        </div>
+        <div class="toolbar">
+          <label class="height-setting">
+            上段スペース(px):
+            <input type="number" id="topOffsetInput" value="220" min="90" max="500" step="10" />
+          </label>
+          <button type="button" class="primary" id="openBtn">3列で開く</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <textarea id="promptInput" placeholder="Gemini・ChatGPT・Claudeへ貼り付ける文章を入力してください（Ctrl+Enterでコピー）..."></textarea>
+        <div class="actions">
+          <button type="button" class="primary" id="copyBtn">テキストコピー</button>
+          <button type="button" id="clearBtn">クリア</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_TOP_HEIGHT = 220;
+    const STORAGE_KEY = "ai_launcher_top_offset";
+    const sites = [
+      { name: "Gemini", url: "https://gemini.google.com/app?hl=ja" },
+      { name: "ChatGPT", url: "https://chatgpt.com/" },
+      { name: "Claude", url: "https://claude.ai/new" }
+    ];
+
+    const promptInput = document.getElementById("promptInput");
+    const copyBtn = document.getElementById("copyBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const openBtn = document.getElementById("openBtn");
+    const topOffsetInput = document.getElementById("topOffsetInput");
+    const statusEl = document.getElementById("status");
+
+    function updateStatus(message) {
+      const time = new Date().toTimeString().split(" ")[0];
+      statusEl.textContent = `[${time}] ${message}`;
+    }
+
+    function clampTopOffset(val) {
+      const num = parseInt(val, 10);
+      if (Number.isNaN(num)) return DEFAULT_TOP_HEIGHT;
+      return Math.max(90, Math.min(500, num));
+    }
+
+    function loadTopOffset() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+          return clampTopOffset(saved);
+        }
+      } catch (e) {}
+      return DEFAULT_TOP_HEIGHT;
+    }
+
+    function saveTopOffset(val) {
+      const clamped = clampTopOffset(val);
+      topOffsetInput.value = String(clamped);
+      try {
+        localStorage.setItem(STORAGE_KEY, String(clamped));
+      } catch (e) {}
+      return clamped;
+    }
+
+    function getTopOffset() {
+      return saveTopOffset(topOffsetInput.value);
+    }
+
+    function applyLauncherBounds(topOffset) {
+      try {
+        const availW = window.screen.availWidth || 1280;
+        const availLeft = window.screen.availLeft || 0;
+        const availTop = window.screen.availTop || 0;
+        window.moveTo(availLeft, availTop);
+        window.resizeTo(availW, topOffset);
+      } catch (e) {}
+    }
+
+    function getWindowFeatures(index, topOffset) {
+      const screenWidth = window.screen.availWidth;
+      const screenHeight = window.screen.availHeight;
+      const clampedTop = Math.min(topOffset, Math.floor(screenHeight * 0.5));
+
+      const winWidth = Math.floor(screenWidth / 3);
+      const actualWidth = index === 2 ? screenWidth - winWidth * 2 : winWidth;
+      const winHeight = Math.max(240, screenHeight - clampedTop);
+
+      const left = index * winWidth;
+      const top = clampedTop;
+
+      return `width=${actualWidth},height=${winHeight},left=${left},top=${top},resizable=yes,scrollbars=yes,toolbar=no,menubar=no,location=yes,status=no`;
+    }
+
+    function openAllWindows() {
+      const topOffset = getTopOffset();
+      applyLauncherBounds(topOffset);
+
+      let openedCount = 0;
+      let i = 0;
+
+      const openNext = () => {
+        if (i < sites.length) {
+          const win = window.open(sites[i].url, "ai_win_" + i, getWindowFeatures(i, topOffset));
+          if (win) openedCount++;
+          i++;
+          setTimeout(openNext, 80);
+        } else {
+          if (openedCount < sites.length) {
+            updateStatus(`${openedCount}/${sites.length} 画面を開きました（ポップアップ許可をご確認ください）`);
+          } else {
+            updateStatus(`3画面を並べて開きました（上段: ${topOffset}px）`);
+          }
+          try {
+            window.focus();
+          } catch (e) {}
+        }
+      };
+
+      openNext();
+    }
+
+    async function copyPromptText() {
+      const text = promptInput.value;
+      if (!text.trim()) {
+        promptInput.focus();
+        updateStatus("コピーする文章を入力してください");
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(text);
+        updateStatus("クリップボードにコピーしました");
+      } catch (e) {
+        promptInput.select();
+        document.execCommand("copy");
+        updateStatus("クリップボードにコピーしました");
+      }
+    }
+
+    topOffsetInput.addEventListener("change", () => {
+      const saved = saveTopOffset(topOffsetInput.value);
+      updateStatus(`上段スペースを ${saved}px に保存しました`);
+    });
+
+    copyBtn.addEventListener("click", copyPromptText);
+
+    clearBtn.addEventListener("click", () => {
+      promptInput.value = "";
+      promptInput.focus();
+      updateStatus("入力欄をクリアしました");
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        copyPromptText();
+      }
+    });
+
+    openBtn.addEventListener("click", openAllWindows);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const initialOffset = loadTopOffset();
+      topOffsetInput.value = String(initialOffset);
+      applyLauncherBounds(initialOffset);
+    });
+  </script>
+</body>
+</html>
