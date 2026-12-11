@@ -26,8 +26,8 @@
       background: var(--bg-page);
       color: var(--text-main);
       font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
-      padding: 8px 12px;
-      line-height: 1.4;
+      padding: 6px 10px;
+      line-height: 1.35;
     }
 
     .container {
@@ -39,15 +39,15 @@
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 8px 12px;
+      padding: 6px 10px;
     }
 
     .top-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      margin-bottom: 6px;
+      gap: 8px;
+      margin-bottom: 5px;
       flex-wrap: wrap;
     }
 
@@ -59,12 +59,12 @@
     }
 
     h1 {
-      font-size: 0.94rem;
+      font-size: 0.92rem;
       font-weight: 700;
     }
 
     .status {
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--accent);
       font-weight: 600;
     }
@@ -72,23 +72,23 @@
     .toolbar {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
     .height-setting {
       display: flex;
       align-items: center;
-      gap: 5px;
-      font-size: 0.8rem;
+      gap: 4px;
+      font-size: 0.78rem;
       color: var(--text-sub);
     }
 
     .height-setting input {
-      width: 68px;
+      width: 62px;
       font-family: inherit;
-      font-size: 0.82rem;
-      padding: 3px 6px;
+      font-size: 0.8rem;
+      padding: 2px 5px;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: #ffffff;
@@ -109,12 +109,12 @@
 
     textarea {
       flex: 1;
-      height: 54px;
-      min-height: 44px;
+      height: 50px;
+      min-height: 40px;
       resize: vertical;
       font-family: inherit;
-      font-size: 0.92rem;
-      padding: 6px 10px;
+      font-size: 0.9rem;
+      padding: 5px 9px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #fcfdff;
@@ -130,17 +130,17 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 132px;
+      min-width: 128px;
     }
 
     button {
       font-family: inherit;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       border: 1px solid var(--border);
       background: var(--bg-card);
       color: var(--text-main);
-      padding: 5px 10px;
+      padding: 4px 10px;
       border-radius: 7px;
       cursor: pointer;
       transition: background 0.15s ease;
@@ -175,6 +175,10 @@
             上段スペース(px):
             <input type="number" id="topOffsetInput" value="220" min="90" max="500" step="10" />
           </label>
+          <label class="height-setting" title="ランチャー枠と下段3列の開始位置のズレを微調整します">
+            下段補正(px):
+            <input type="number" id="alignAdjustInput" value="0" min="-80" max="80" step="5" />
+          </label>
           <button type="button" class="primary" id="openBtn">3列で開く</button>
         </div>
       </div>
@@ -191,7 +195,10 @@
 
   <script>
     const DEFAULT_TOP_HEIGHT = 220;
-    const STORAGE_KEY = "ai_launcher_top_offset";
+    const DEFAULT_ALIGN_ADJUST = 0;
+    const STORAGE_KEY_TOP = "ai_launcher_top_offset";
+    const STORAGE_KEY_ADJUST = "ai_launcher_align_adjust";
+
     const sites = [
       { name: "Gemini", url: "https://gemini.google.com/app?hl=ja" },
       { name: "ChatGPT", url: "https://chatgpt.com/" },
@@ -203,6 +210,7 @@
     const clearBtn = document.getElementById("clearBtn");
     const openBtn = document.getElementById("openBtn");
     const topOffsetInput = document.getElementById("topOffsetInput");
+    const alignAdjustInput = document.getElementById("alignAdjustInput");
     const statusEl = document.getElementById("status");
 
     function updateStatus(message) {
@@ -216,27 +224,34 @@
       return Math.max(90, Math.min(500, num));
     }
 
-    function loadTopOffset() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved !== null) {
-          return clampTopOffset(saved);
-        }
-      } catch (e) {}
-      return DEFAULT_TOP_HEIGHT;
+    function clampAlignAdjust(val) {
+      const num = parseInt(val, 10);
+      if (Number.isNaN(num)) return DEFAULT_ALIGN_ADJUST;
+      return Math.max(-80, Math.min(80, num));
     }
 
-    function saveTopOffset(val) {
-      const clamped = clampTopOffset(val);
-      topOffsetInput.value = String(clamped);
+    function loadSettings() {
+      let topVal = DEFAULT_TOP_HEIGHT;
+      let adjVal = DEFAULT_ALIGN_ADJUST;
       try {
-        localStorage.setItem(STORAGE_KEY, String(clamped));
+        const savedTop = localStorage.getItem(STORAGE_KEY_TOP);
+        if (savedTop !== null) topVal = clampTopOffset(savedTop);
+        const savedAdj = localStorage.getItem(STORAGE_KEY_ADJUST);
+        if (savedAdj !== null) adjVal = clampAlignAdjust(savedAdj);
       } catch (e) {}
-      return clamped;
+      return { topVal, adjVal };
     }
 
-    function getTopOffset() {
-      return saveTopOffset(topOffsetInput.value);
+    function saveSettings() {
+      const topVal = clampTopOffset(topOffsetInput.value);
+      const adjVal = clampAlignAdjust(alignAdjustInput.value);
+      topOffsetInput.value = String(topVal);
+      alignAdjustInput.value = String(adjVal);
+      try {
+        localStorage.setItem(STORAGE_KEY_TOP, String(topVal));
+        localStorage.setItem(STORAGE_KEY_ADJUST, String(adjVal));
+      } catch (e) {}
+      return { topVal, adjVal };
     }
 
     function applyLauncherBounds(topOffset) {
@@ -249,10 +264,11 @@
       } catch (e) {}
     }
 
-    function getWindowFeatures(index, topOffset) {
+    function getWindowFeatures(index, topOffset, alignAdjust) {
       const screenWidth = window.screen.availWidth;
       const screenHeight = window.screen.availHeight;
-      const clampedTop = Math.min(topOffset, Math.floor(screenHeight * 0.5));
+      const baseTop = topOffset + alignAdjust;
+      const clampedTop = Math.max(40, Math.min(baseTop, Math.floor(screenHeight * 0.5)));
 
       const winWidth = Math.floor(screenWidth / 3);
       const actualWidth = index === 2 ? screenWidth - winWidth * 2 : winWidth;
@@ -265,15 +281,15 @@
     }
 
     function openAllWindows() {
-      const topOffset = getTopOffset();
-      applyLauncherBounds(topOffset);
+      const { topVal, adjVal } = saveSettings();
+      applyLauncherBounds(topVal);
 
       let openedCount = 0;
       let i = 0;
 
       const openNext = () => {
         if (i < sites.length) {
-          const win = window.open(sites[i].url, "ai_win_" + i, getWindowFeatures(i, topOffset));
+          const win = window.open(sites[i].url, "ai_win_" + i, getWindowFeatures(i, topVal, adjVal));
           if (win) openedCount++;
           i++;
           setTimeout(openNext, 80);
@@ -281,7 +297,7 @@
           if (openedCount < sites.length) {
             updateStatus(`${openedCount}/${sites.length} 画面を開きました（ポップアップ許可をご確認ください）`);
           } else {
-            updateStatus(`3画面を並べて開きました（上段: ${topOffset}px）`);
+            updateStatus(`3画面を開きました（上段:${topVal}px / 補正:${adjVal}px）`);
           }
           try {
             window.focus();
@@ -310,8 +326,14 @@
     }
 
     topOffsetInput.addEventListener("change", () => {
-      const saved = saveTopOffset(topOffsetInput.value);
-      updateStatus(`上段スペースを ${saved}px に保存しました`);
+      const { topVal, adjVal } = saveSettings();
+      applyLauncherBounds(topVal);
+      updateStatus(`上段スペース:${topVal}px / 補正:${adjVal}px に保存しました`);
+    });
+
+    alignAdjustInput.addEventListener("change", () => {
+      const { topVal, adjVal } = saveSettings();
+      updateStatus(`上段スペース:${topVal}px / 補正:${adjVal}px に保存しました`);
     });
 
     copyBtn.addEventListener("click", copyPromptText);
@@ -332,9 +354,10 @@
     openBtn.addEventListener("click", openAllWindows);
 
     window.addEventListener("DOMContentLoaded", () => {
-      const initialOffset = loadTopOffset();
-      topOffsetInput.value = String(initialOffset);
-      applyLauncherBounds(initialOffset);
+      const { topVal, adjVal } = loadSettings();
+      topOffsetInput.value = String(topVal);
+      alignAdjustInput.value = String(adjVal);
+      applyLauncherBounds(topVal);
     });
   </script>
 </body>
