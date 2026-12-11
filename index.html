@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3列AI ランチャー起動</title>
+  <style>
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --border: #d2deec;
+      --text-main: #1e293b;
+      --text-sub: #526071;
+      --accent: #3b6ea5;
+      --accent-hover: #2d5988;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .card {
+      max-width: 540px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    h1 {
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    p {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      margin-bottom: 14px;
+    }
+
+    .target-path {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      margin-bottom: 14px;
+      word-break: break-all;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 16px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--accent-hover);
+    }
+
+    .status {
+      margin-top: 12px;
+      font-size: 0.82rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>3列AI 統合ランチャー起動</h1>
+    <p>
+      指定されたパスのランチャー本体を、保存された上段スペースの高さに合わせた別ウィンドウで開きます。
+    </p>
+    <div class="target-path" id="targetPathDisplay"></div>
+    <button type="button" id="launchBtn">ランチャーを開く</button>
+    <div class="status" id="status">起動処理を実行中...</div>
+  </div>
+
+  <script>
+    // ランチャー本体のパス（相対パス例: "./ai_launcher.html" または絶対URL例: "https://example.github.io/repo/ai_launcher.html"）
+    const LAUNCHER_PATH = "./ai_launcher.html";
+    const DEFAULT_TOP_HEIGHT = 220;
+    const STORAGE_KEY = "ai_launcher_top_offset";
+
+    const launchBtn = document.getElementById("launchBtn");
+    const statusEl = document.getElementById("status");
+    const targetPathDisplay = document.getElementById("targetPathDisplay");
+
+    targetPathDisplay.textContent = `起動先パス: ${LAUNCHER_PATH}`;
+
+    function clampTopHeight(val) {
+      const num = parseInt(val, 10);
+      if (Number.isNaN(num)) return DEFAULT_TOP_HEIGHT;
+      return Math.max(90, Math.min(500, num));
+    }
+
+    function getSavedTopHeight() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved !== null) {
+          return clampTopHeight(saved);
+        }
+      } catch (e) {}
+      return DEFAULT_TOP_HEIGHT;
+    }
+
+    function launchTopLauncher() {
+      const topHeight = getSavedTopHeight();
+      const w = window.screen.availWidth || 1280;
+      const left = window.screen.availLeft || 0;
+      const top = window.screen.availTop || 0;
+
+      const features = [
+        "popup=yes",
+        `left=${left}`,
+        `top=${top}`,
+        `width=${w}`,
+        `height=${topHeight}`,
+        "resizable=yes",
+        "scrollbars=yes",
+        "toolbar=no",
+        "menubar=no",
+        "location=no",
+        "status=no"
+      ].join(",");
+
+      const win = window.open(LAUNCHER_PATH, "ai_top_launcher", features);
+      if (win) {
+        win.focus();
+        statusEl.textContent = `別ウィンドウ（高さ ${topHeight}px）で開きました`;
+        setTimeout(() => {
+          try {
+            window.close();
+          } catch (e) {}
+        }, 300);
+      } else {
+        statusEl.textContent = "ポップアップがブロックされました。ブラウザの許可設定をご確認ください";
+      }
+    }
+
+    launchBtn.addEventListener("click", launchTopLauncher);
+    window.addEventListener("DOMContentLoaded", launchTopLauncher);
+  </script>
+</body>
+</html>
